@@ -1,3 +1,4 @@
+import { json } from 'express';
 import * as model from '../models/foodModel.js';
 
 const validCategories = ['entrada', 'principal', 'sobremesa', 'bebida'];
@@ -39,35 +40,53 @@ export const update = async (req, res) => {
         const { id } = req.params;
 
         if (!req.body || Object.keys(req.body).length === 0) {
-            return res.status(400).json({ error: 'Envie dados para atualizar.' });
+            return res.status(400).json({
+                error: 'Corpo da requisição vazio. Envie os dados!',
+            });
         }
 
-        if (isNaN(id)) return res.status(400).json({ error: 'ID inválido.' });
+        if (isNaN(id)) {
+            return res.status(400).json({ error: 'ID inválido.' });
+        }
 
         const exists = await model.findById(id);
-        if (!exists) return res.status(404).json({ error: 'Comida não encontrada.' });
-
-        if (req.body.price && (isNaN(req.body.price) || Number(req.body.price) <= 0)) {
-            return res.status(400).json({ error: 'Preço inválido.' });
+        if (!exists) {
+            return res.status(404).json({ error: 'ID não encontrado!' });
         }
 
-        if (req.body.category && !validCategories.includes(req.body.category.toLowerCase())) {
-            return res.status(400).json({ error: 'Categoria inválida.' });
+        const { name, description, category, price, available } = req.body;
+
+        if (!name) {
+            return res.status(400).json({ error: 'O campo name é obrigatório!' });
+        }
+        if (!category) {
+            return res.status(400).json({ error: 'O campo category é obrigatório!' });
+        }
+        if (!description) {
+            return res.status(400).json({ error: 'O campo description é obrigatório!' });
+        }
+        if (price === undefined) {
+            return res.status(400).json({ error: 'O campo price é obrigatório!' });
+        }
+        if (price < 0) {
+            return res.status(400).json({ error: 'O campo price deve ser positivo!' });
         }
 
         const data = await model.update(id, {
-            ...req.body,
-            price: req.body.price ? parseFloat(req.body.price) : undefined,
-            category: req.body.category ? req.body.category.toLowerCase() : undefined,
+            name,
+            description,
+            category,
+            price: parseFloat(price),
+            available: available === 'true' || available === true,
         });
 
         res.json({
-            message: `A comida "${data.name}" foi atualizada com sucesso!`,
+            message: `O registro "${data.name}" foi atualizado com sucesso!`,
             data,
         });
     } catch (error) {
         console.error('Erro ao atualizar:', error);
-        res.status(500).json({ error: 'Erro ao atualizar comida' });
+        res.status(500).json({ error: 'Erro ao atualizar registro' });
     }
 };
 
@@ -94,34 +113,61 @@ export const remove = async (req, res) => {
 
 export const create = async (req, res) => {
     try {
-        const { name, description, price, category, available } = req.body;
-
-        if (!name || !description || !price || !category) {
-            return res.status(400).json({ error: 'Campos obrigatórios faltando.' });
+        if (!req.body || Object.keys(req.body).length === 0) {
+            return res.status(400).json({
+                error: 'Campo da requisição'
+            })
         }
 
-        if (isNaN(price) || Number(price) <= 0) {
-            return res.status(400).json({ error: 'Preço inválido.' });
+        const { name, description, category, price, available } = req.body;
+
+        if (!name) {
+            return res.status(400).json({ error: 'O campo name é obrigatório!'});
         }
 
-        if (!validaCategories.includes(category.toLowerCase())) {
-            return res.status(400).json({ error: 'Categoria inválida.' });
+        if (!description) {
+            return res.status(400).json({ error: 'O campo description é obrigatório!'});
         }
+
+        if (!category) {
+            return res.status(400).json({ error: 'O campo category é obrigatório!'});
+        }
+        
+        if (price === undefined) {
+            return res.status(400).json({ error: 'O campo price é obrigatório!'});
+        }
+
+        if (price < 0) {
+            return res.status(400).json({ error: 'O campo name é obrigatório!'});
+        }
+
+        const categorias_validas = ['Lanche', 'Pizza', 'Sobremesa', 'Prato Principal', 'Entrada'];
+
+        if (category) {
+            if (!categorias_validas.includes(category)) {
+                return res.status(400).json({
+                    success: false,
+                    message: `A raça "${category}" não é válida. Categorias permitidas ${categorias_validas}`
+                });
+            };
+        };
 
         const data = await model.create({
             name,
             description,
+            category,
             price: parseFloat(price),
-            category: category.toLowerCase(),
-            available: available ?? true,
+            available: available === 'true' || available === true,
         });
 
         res.status(201).json({
-            message: 'Comida criada com sucesso 🍽️',
+            message: 'Comida cadastrada com sucesso!',
             data,
-        });
+        })
     } catch (error) {
-        console.error('Erro ao criar:', error);
-        res.status(500).json({ error: 'Erro ao criar comida' });
-    }
+        console.error('Erro ao criar', error);
+        res.status(500).json({
+            error: 'Errro interno no servidor de registro.'
+        });
+    };
 };

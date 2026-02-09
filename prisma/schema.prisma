@@ -16,5 +16,5 @@ model Exemplo {
     createdAt   DateTime @default(now())
 
 
-    @@map("exemplos")
+    @@map("food")
 }
